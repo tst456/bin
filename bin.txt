@@ -1,0 +1,2202 @@
+Experiment 1: Input
+
+i)String
+#include<iostream>
+#include <fstream>
+#include <sstream>
+#include<bits/stdc++.h>
+using namespace std;
+
+vector<vector<string>> readcsv(string filename)
+{
+    vector<vector<string>> data;
+    ifstream file(filename);
+
+    if(!file.is_open())
+    {
+        cout<<"Can't open file"<<endl;
+        return data;
+    }
+
+    string line;
+    while(getline(file, line))
+    {
+        string value;
+        stringstream ss(line);
+        vector<string> vec;
+        while(getline(ss, value, ','))
+        {
+            vec.push_back(value);
+        }
+        data.push_back(vec);
+    }
+    return data;
+}
+
+int main(){
+    string filename = "data.csv"; // your CSV file name
+    vector<vector<string>> dataset = readcsv(filename);
+
+    cout << "Data from CSV:\n";
+    for (auto& row : dataset) {
+        for (auto& val : row) {
+            cout << val << "\t";
+        }
+        cout << endl;
+    }
+    return 0;
+}
+
+ii) numeric
+
+#include<iostream>
+#include <fstream>
+#include <sstream>
+#include <vector>
+#include <string>
+
+using namespace std;
+
+bool read(string filename, vector<double>& x, vector<double>& y)
+{
+    ifstream file(filename);
+
+    if (!file.is_open()) {
+        cerr << "Error: Unable to open file " << filename << endl;
+        return false;
+    }
+    string line;
+    getline(file, line);
+
+    while(getline(file, line))
+    {
+        stringstream ss(line);
+        string val1, val2;
+
+        if(getline(ss, val1, ',') && getline(ss, val2, ','))
+        {
+            x.push_back(stod(val1));
+            y.push_back(stod(val2));
+        }
+    }
+    file.close();
+    
+    return true;
+}
+
+int main(){
+    vector<double> x, y;
+    string filename = "data.csv";
+
+    if (read(filename, x, y)) {
+        cout << "X and Y values:\n";
+        for (size_t i = 0; i < x.size(); ++i)
+            cout << x[i] << "\t" << y[i] << endl;
+    }
+
+    return 0;
+}
+
+Input: 
+
+X,Y
+1,2
+2,3
+3,4
+4,5
+
+
+Experiment 2: Normalisation
+
+#include <bits/stdc++.h>
+using namespace std;
+
+// vector<double> readCSV(const string &filename) {
+//     vector<double> data;
+//     ifstream file(filename);
+//     if (!file.is_open()) {
+//         cerr << "Error: Cannot open input file!" << endl;
+//         exit(1);
+//     }
+
+//     string line;
+//     while (getline(file, line)) {
+//         stringstream ss(line);
+//         string value;
+//         while (getline(ss, value, ',')) {
+//             try {
+//                 data.push_back(stod(value));
+//             } catch (...) {
+//                 // Skip invalid entries
+//             }
+//         }
+//     }
+//     file.close();
+//     return data;
+// }
+
+vector<double> readCSV(const string &filename) {
+    vector<double> data;
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "Error: Cannot open input file!" << endl;
+        exit(1);
+    }
+
+    string line;
+    while (getline(file, line)) {
+        if (line.empty()) continue; // skip blank lines
+        try {
+            data.push_back(stod(line));
+        } catch (...) {
+            cerr << "Warning: Skipping invalid entry -> " << line << endl;
+        }
+    }
+    file.close();
+    return data;
+}
+
+void writeCSV(const string &filename, const vector<double> &original,
+              const vector<double> &minmax, const vector<double> &zscore,
+              bool include_minmax, bool include_zscore) {
+    ofstream file("Normalized.csv");
+    if (!file.is_open()) {
+        cerr << "Error: Cannot open output file!" << endl;
+        exit(1);
+    }
+
+    // Header
+    file << "Original";
+    if (include_minmax) file << ",MinMax_Normalized";
+    if (include_zscore) file << ",ZScore_Normalized";
+    file << "\n";
+
+    // Data rows
+    for (size_t i = 0; i < original.size(); ++i) {
+        file << original[i];
+        if (include_minmax) file << "," << minmax[i];
+        if (include_zscore) file << "," << zscore[i];
+        file << "\n";
+    }
+
+    file.close();
+}
+
+int main() {
+    string inputFile, outputFile;
+    int opt;
+
+    cout << "Enter input CSV filename: ";
+    cin >> inputFile;
+
+    vector<double> data = readCSV(inputFile);
+    if (data.empty()) {
+        cerr << "Error: No valid data found in CSV!" << endl;
+        return 1;
+    }
+
+    // cout << "Enter output CSV filename: ";
+    // cin >> outputFile;
+
+    cout << "\nChoose option:\n1. Min-Max Normalization\n2. Z-Score Normalization\n3. Both\nOption: ";
+    cin >> opt;
+
+    vector<double> minmax(data.size()), zscore(data.size());
+
+    double old_min = *min_element(data.begin(), data.end());
+    double old_max = *max_element(data.begin(), data.end());
+    double sum = accumulate(data.begin(), data.end(), 0.0);
+    double mean = sum / data.size();
+    double sq_sum = 0;
+    for (double x : data) sq_sum += pow(x - mean, 2);
+    double std_dev = sqrt(sq_sum / data.size());
+
+    bool include_minmax = false, include_zscore = false;
+
+    switch (opt) {
+        case 1: {
+            include_minmax = true;
+            double new_min, new_max;
+            cout << "Enter new min: ";
+            cin >> new_min;
+            cout << "Enter new max: ";
+            cin >> new_max;
+
+            for (size_t i = 0; i < data.size(); i++) {
+                minmax[i] = ((data[i] - old_min) / (old_max - old_min)) * (new_max - new_min) + new_min;
+            }
+            break;
+        }
+
+        case 2: {
+            include_zscore = true;
+            for (size_t i = 0; i < data.size(); i++) {
+                zscore[i] = (data[i] - mean) / std_dev;
+            }
+            break;
+        }
+
+        case 3: {
+            include_minmax = include_zscore = true;
+            double new_min, new_max;
+            cout << "Enter new min for Min-Max: ";
+            cin >> new_min;
+            cout << "Enter new max for Min-Max: ";
+            cin >> new_max;
+
+            for (size_t i = 0; i < data.size(); i++) {
+                minmax[i] = ((data[i] - old_min) / (old_max - old_min)) * (new_max - new_min) + new_min;
+                zscore[i] = (data[i] - mean) / std_dev;
+            }
+            break;
+        }
+
+        default:
+            cout << "Invalid option!" << endl;
+            return 1;
+    }
+
+    writeCSV(outputFile, data, minmax, zscore, include_minmax, include_zscore);
+    cout << "\nNormalization completed. Results saved to Normalized.csv" <<endl;
+    return 0;
+}
+
+
+
+
+input: 12
+18
+25
+30
+45
+
+
+
+Experiment 3: OLAP
+
+#include <bits/stdc++.h>
+using namespace std;
+
+// Utility: Trim spaces
+string trim(const string &s) {
+    string result = s;
+    result.erase(result.begin(), find_if(result.begin(), result.end(), [](unsigned char ch) {
+        return !isspace(ch);
+    }));
+    result.erase(find_if(result.rbegin(), result.rend(), [](unsigned char ch) {
+        return !isspace(ch);
+    }).base(), result.end());
+    return result;
+}
+
+// CSV record
+struct Record {
+    map<string, string> data;
+
+    Record(vector<string> headers, vector<string> values) {
+        for (size_t i = 0; i < headers.size(); ++i) {
+            data[headers[i]] = i < values.size() ? values[i] : "";
+        }
+    }
+
+    string get(const string &key) const {
+        auto it = data.find(key);
+        if (it != data.end()) return it->second;
+        return "";
+    }
+
+    void print() const {
+        for (auto &p : data) cout << p.second << "\t";
+        cout << "\n";
+    }
+};
+
+// Read CSV file
+vector<Record> loadCSV(const string &filename, vector<string> &headers) {
+    vector<Record> records;
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "Error: Could not open file '" << filename << "'\n";
+        return records;
+    }
+
+    string line;
+    if (!getline(file, line)) return records;
+
+    stringstream ss(line);
+    string col;
+    while (getline(ss, col, ',')) {
+        transform(col.begin(), col.end(), col.begin(), ::tolower);
+        headers.push_back(trim(col));
+    }
+
+    while (getline(file, line)) {
+        vector<string> values;
+        stringstream s2(line);
+        while (getline(s2, col, ',')) values.push_back(trim(col));
+        records.emplace_back(headers, values);
+    }
+
+    file.close();
+    return records;
+}
+
+// Convert string to double safely
+bool toDouble(const string &s, double &val) {
+    try {
+        val = stod(s);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+// ---- OLAP OPERATIONS ----
+
+void rollup(const vector<Record> &data, string dim1, string dim2, string sum_field) {
+    transform(dim1.begin(), dim1.end(), dim1.begin(), ::tolower);
+    transform(dim2.begin(), dim2.end(), dim2.begin(), ::tolower);
+    transform(sum_field.begin(), sum_field.end(), sum_field.begin(), ::tolower);
+
+    map<string, double> agg;
+    for (auto &r : data) {
+        string key = r.get(dim1);
+        if (!dim2.empty()) key += " | " + r.get(dim2);
+        double val;
+        if (toDouble(r.get(sum_field), val)) agg[key] += val;
+    }
+
+    cout << "\nRoll-up on " << dim1;
+    if (!dim2.empty()) cout << " and " << dim2;
+    cout << " summing '" << sum_field << "':\n";
+
+    for (auto &p : agg)
+        cout << p.first << " -> Total " << sum_field << ": " << p.second << "\n";
+}
+
+void cube(const vector<Record> &data, vector<string> dims, string sum_field) {
+    for (auto &d : dims)
+        transform(d.begin(), d.end(), d.begin(), ::tolower);
+    transform(sum_field.begin(), sum_field.end(), sum_field.begin(), ::tolower);
+
+    map<string, double> agg;
+
+    for (auto &r : data) {
+        vector<string> keys;
+        for (auto &d : dims) keys.push_back(r.get(d));
+
+        double val;
+        if (!toDouble(r.get(sum_field), val)) continue;
+
+        int n = dims.size();
+        for (int mask = 0; mask < (1 << n); ++mask) {
+            vector<string> combo;
+            for (int i = 0; i < n; ++i)
+                combo.push_back((mask & (1 << i)) ? keys[i] : "ALL");
+            string key = "";
+            for (int i = 0; i < n; ++i) {
+                key += combo[i];
+                if (i < n - 1) key += " | ";
+            }
+            agg[key] += val;
+        }
+    }
+
+    cout << "\nCUBE aggregation on [";
+    for (size_t i = 0; i < dims.size(); ++i) {
+        cout << dims[i];
+        if (i < dims.size() - 1) cout << ", ";
+    }
+    cout << "] summing '" << sum_field << "':\n";
+
+    for (auto &p : agg)
+        cout << p.first << " -> " << p.second << "\n";
+
+    // Save results to CSV
+    ofstream fout("cube_output.csv");
+    for (auto &d : dims) fout << d << ",";
+    fout << "Total_" << sum_field << "\n";
+
+    for (auto &p : agg) {
+        stringstream ss(p.first);
+        string part;
+        while (getline(ss, part, '|')) {
+            fout << trim(part) << ",";
+        }
+        fout << p.second << "\n";
+    }
+    fout.close();
+    cout << "\nCube results saved to 'cube_output.csv'.\n";
+}
+
+void drilldown(const vector<Record> &data, string dim, string val) {
+    transform(dim.begin(), dim.end(), dim.begin(), ::tolower);
+    cout << "\nDrill-down on " << dim << " = " << val << ":\n";
+    for (auto &r : data)
+        if (r.get(dim) == val)
+            r.print();
+}
+
+void slice_data(const vector<Record> &data, string dim, string val) {
+    transform(dim.begin(), dim.end(), dim.begin(), ::tolower);
+    cout << "\nSlice on " << dim << " = " << val << ":\n";
+    for (auto &r : data)
+        if (r.get(dim) == val)
+            r.print();
+}
+
+void dice(const vector<Record> &data, string dim1, string val1, string dim2, string val2) {
+    transform(dim1.begin(), dim1.end(), dim1.begin(), ::tolower);
+    transform(dim2.begin(), dim2.end(), dim2.begin(), ::tolower);
+    cout << "\nDice on " << dim1 << " = " << val1 << " and " << dim2 << " = " << val2 << ":\n";
+    for (auto &r : data)
+        if (r.get(dim1) == val1 && r.get(dim2) == val2)
+            r.print();
+}
+
+// ----------------------------
+
+int main() {
+    // These performance optimizations are removed/commented out as they were likely causing the issue.
+    // ios::sync_with_stdio(false); 
+    // cin.tie(nullptr);
+
+    string filename;
+    cout << "Enter CSV filename: "; // This line should now display properly
+    getline(cin, filename);
+
+    vector<string> headers;
+    vector<Record> data = loadCSV(filename, headers);
+    if (data.empty()) {
+        cerr << "No data loaded.\n";
+        return 1;
+    }
+
+    cout << "Loaded " << data.size() << " records from " << filename << "\n\n";
+    cout << "Available columns:\n";
+    for (auto &h : headers) cout << h << " ";
+    cout << "\n\nCommands:\n";
+    cout << "rollup <dim1> [dim2] [sum_field]\n";
+    cout << "cube <dim1> <dim2> ... <sum_field>\n";
+    cout << "drilldown <dim> <value>\n";
+    cout << "slice <dim> <value>\n";
+    cout << "dice <dim1> <val1> <dim2> <val2>\n";
+    cout << "exit\n";
+
+    while (true) {
+        cout << "\nEnter command: ";
+        string line;
+        if (!getline(cin, line)) break;
+
+        stringstream ss(line);
+        vector<string> cmd;
+        string token;
+        while (ss >> token) cmd.push_back(token);
+
+        if (cmd.empty()) continue;
+        string action = cmd[0];
+        transform(action.begin(), action.end(), action.begin(), ::tolower);
+
+        if (action == "rollup") {
+            if (cmd.size() == 2)
+                rollup(data, cmd[1], "", "t1");
+            else if (cmd.size() == 3)
+                rollup(data, cmd[1], cmd[2], "t1");
+            else if (cmd.size() == 4)
+                rollup(data, cmd[1], cmd[2], cmd[3]);
+        } else if (action == "cube" && cmd.size() >= 3) {
+            cube(data, vector<string>(cmd.begin() + 1, cmd.end() - 1), cmd.back());
+        } else if (action == "drilldown" && cmd.size() == 3) {
+            drilldown(data, cmd[1], cmd[2]);
+        } else if (action == "slice" && cmd.size() == 3) {
+            slice_data(data, cmd[1], cmd[2]);
+        } else if (action == "dice" && cmd.size() == 5) {
+            dice(data, cmd[1], cmd[2], cmd[3], cmd[4]);
+        } else if (action == "exit") {
+            cout << "Exiting...\n";
+            break;
+        } else {
+            cout << "Invalid command.\n";
+        }
+    }
+
+    return 0;
+}
+
+input: 
+Book_Type,Region,T1,T2,T3,T4
+Physics,Mumbai,600,650,700,750
+Physics,Chennai,400,420,450,470
+Physics,Pune,500,520,550,570
+Physics,Kolkata,800,850,880,900
+Math,Mumbai,450,470,490,510
+Math,Chennai,700,800,900,1000
+Math,Pune,300,320,350,370
+Math,Kolkata,250,270,290,300
+Chemistry,Mumbai,260,280,320,330
+Chemistry,Chennai,600,630,660,690
+Chemistry,Pune,500,530,570,575
+Chemistry,Kolkata,850,870,900,950
+
+
+
+Experiment 4: T/D weight
+
+#include <bits/stdc++.h>
+using namespace std;
+
+static inline string trim(const string &s) {
+    size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == string::npos) return "";
+    size_t b = s.find_last_not_of(" \t\r\n");
+    return s.substr(a, b - a + 1);
+}
+
+int main() {
+    string infile;
+    cout << "Enter input CSV filename: ";
+    cin >> infile;
+
+    ifstream fin(infile);
+    if (!fin.is_open()) {
+        cerr << "❌ Error: Cannot open input file.\n";
+        return 1;
+    }
+
+    // Read header
+    string headerLine;
+    getline(fin, headerLine);
+    stringstream hs(headerLine);
+    vector<string> headers;
+    string token;
+    while (getline(hs, token, ',')) headers.push_back(trim(token));
+
+    if (headers.size() < 2) {
+        cerr << "❌ Error: Need at least one numeric column.\n";
+        return 1;
+    }
+
+    // Read data
+    vector<string> categories;
+    vector<vector<double>> values;
+    string line;
+    while (getline(fin, line)) {
+        if (trim(line).empty()) continue;
+        stringstream ss(line);
+        vector<string> parts;
+        string val;
+        while (getline(ss, val, ',')) parts.push_back(trim(val));
+        if (parts.size() < headers.size()) continue;
+
+        categories.push_back(parts[0]);
+        vector<double> row;
+        for (size_t i = 1; i < parts.size(); i++) {
+            try {
+                row.push_back(stod(parts[i]));
+            } catch (...) {
+                row.push_back(0.0);
+            }
+        }
+        values.push_back(row);
+    }
+    fin.close();
+
+    if (values.empty()) {
+        cerr << "❌ No valid data found in CSV.\n";
+        return 1;
+    }
+
+    size_t rows = values.size();
+    size_t cols = headers.size() - 1;
+
+    // Compute totals
+    vector<double> colTotals(cols, 0.0);
+    for (auto &r : values)
+        for (size_t j = 0; j < cols; j++)
+            colTotals[j] += r[j];
+
+    vector<double> rowTotals(rows, 0.0);
+    double grandTotal = 0.0;
+    for (size_t i = 0; i < rows; i++) {
+        rowTotals[i] = accumulate(values[i].begin(), values[i].end(), 0.0);
+        grandTotal += rowTotals[i];
+    }
+
+    // Output file
+    ofstream fout("output.csv");
+    if (!fout.is_open()) {
+        cerr << "❌ Error: Cannot create output file.\n";
+        return 1;
+    }
+
+    // Header
+    fout << headers[0];
+    for (size_t j = 1; j < headers.size(); j++) {
+        fout << "," << headers[j] << "_count," << headers[j] << "_T," << headers[j] << "_D";
+    }
+    fout << ",Total_count,Total_T,Total_D\n";
+
+    cout << "\nTwt/Dwt Results:\n\n";
+    cout << left << setw(12) << headers[0];
+    for (size_t j = 1; j < headers.size(); j++) {
+        cout << setw(14) << (headers[j] + "(Cnt)") << setw(8) << "T%" << setw(8) << "D%";
+    }
+    cout << setw(14) << "Total(Cnt)" << setw(8) << "T%" << setw(8) << "D%" << "\n";
+    cout << string(12 + cols * 30 + 30, '-') << "\n";
+    cout << fixed << setprecision(1);
+
+    // Data rows
+    for (size_t i = 0; i < rows; i++) {
+        fout << categories[i];
+        cout << left << setw(12) << categories[i];
+        double rowTotal = rowTotals[i];
+
+        for (size_t j = 0; j < cols; j++) {
+            double count = values[i][j];
+            double T = (rowTotal != 0) ? (count * 100.0 / rowTotal) : 0.0;
+            double D = (colTotals[j] != 0) ? (count * 100.0 / colTotals[j]) : 0.0;
+            fout << "," << count << "," << T << "," << D;
+            cout << setw(14) << count << setw(8) << T << setw(8) << D;
+        }
+
+        double Ttotal = (rowTotal != 0) ? 100.0 : 0.0;
+        double Dtotal = (grandTotal != 0) ? (rowTotal * 100.0 / grandTotal) : 0.0;
+
+        fout << "," << rowTotal << "," << Ttotal << "," << Dtotal << "\n";
+        cout << setw(14) << rowTotal << setw(8) << Ttotal << setw(8) << Dtotal << "\n";
+    }
+
+    // Totals row (with corrected T%)
+    cout << string(12 + cols * 30 + 30, '-') << "\n";
+    cout << left << setw(12) << "Total";
+    fout << "Total";
+
+    for (size_t j = 0; j < cols; j++) {
+        double colT = (grandTotal != 0) ? (colTotals[j] * 100.0 / grandTotal) : 0.0; // ✅ Corrected
+        fout << "," << colTotals[j] << "," << colT << ",100";
+        cout << setw(14) << colTotals[j] << setw(8) << colT << setw(8) << 100.0;
+    }
+
+    fout << "," << grandTotal << ",100,100\n";
+    cout << setw(14) << grandTotal << setw(8) << 100.0 << setw(8) << 100.0 << "\n";
+
+    fout.close();
+    cout << "\nResults saved to: output.csv\n";
+    return 0;
+}
+
+input: 
+Category,Class1,Class2
+A,25,15
+B,30,25
+C,20,10
+D,15,5
+
+
+
+5. 5 number summary
+
+#include <bits/stdc++.h>
+using namespace std;
+
+// Helper to read all numeric values from a CSV file
+vector<double> readCSV(const string &filename) {
+    vector<double> data;
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "❌ Error: Cannot open input file: " << filename << endl;
+        exit(1);
+    }
+
+    string line;
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string value;
+        while (getline(ss, value, ',')) {
+            try {
+                double num = stod(value);
+                data.push_back(num);
+            } catch (...) {
+                // skip invalid values
+            }
+        }
+    }
+    file.close();
+    return data;
+}
+
+// Helper to compute quartiles
+double getMedian(const vector<double>& data, int start, int end) {
+    int size = end - start + 1;
+    if (size <= 0) return NAN;
+    int mid = start + size / 2;
+    if (size % 2 == 0)
+        return (data[mid - 1] + data[mid]) / 2.0;
+    else
+        return data[mid];
+}
+
+int main() {
+    string inputFile, outputFile;
+    cout << "Enter input CSV filename: ";
+    cin >> inputFile;
+    outputFile = "output.csv";
+
+    vector<double> data = readCSV(inputFile);
+    if (data.empty()) {
+        cerr << "❌ Error: No numeric data found in file." << endl;
+        return 1;
+    }
+
+    sort(data.begin(), data.end());
+    int n = data.size();
+
+    double minimum = data.front();
+    double maximum = data.back();
+    double median = getMedian(data, 0, n - 1);
+
+    // Split halves for Q1 and Q3
+    int mid = n / 2;
+    double q1 = (n % 2 == 0)
+                ? getMedian(data, 0, mid - 1)
+                : getMedian(data, 0, mid - 1);
+    double q3 = (n % 2 == 0)
+                ? getMedian(data, mid, n - 1)
+                : getMedian(data, mid + 1, n - 1);
+
+    double iqr = q3 - q1;
+    double lowerBound = (q1 - 1.5 * iqr) < 0 ? 0 : (q1 - 1.5 * iqr);
+    double upperBound = q3 + 1.5 * iqr;
+
+    // Detect outliers
+    vector<double> outliers;
+    for (double val : data) {
+        if (val < lowerBound || val > upperBound)
+            outliers.push_back(val);
+    }
+
+    // --- Terminal Output ---
+    cout << fixed << setprecision(2);
+    cout << "\nFive-Number Summary\n";
+    cout << "-----------------------------------------\n";
+    cout << "Count       : " << n << endl;
+    cout << "Minimum     : " << minimum << endl;
+    cout << "Q1 (25%)    : " << q1 << endl;
+    cout << "Median (50%): " << median << endl;
+    cout << "Q3 (75%)    : " << q3 << endl;
+    cout << "Maximum     : " << maximum << endl;
+    cout << "IQR (Q3-Q1) : " << iqr << endl;
+    cout << "Lower Bound : " << lowerBound << endl;
+    cout << "Upper Bound : " << upperBound << endl;
+
+    cout << "Outliers    : ";
+    if (outliers.empty())
+        cout << "None";
+    else {
+        for (double o : outliers)
+            cout << o << " ";
+    }
+    cout << "\n-----------------------------------------\n";
+
+    // --- Write to CSV ---
+    ofstream out(outputFile);
+    if (!out.is_open()) {
+        cerr << "Error: Cannot open output file: " << outputFile << endl;
+        return 1;
+    }
+
+    out << "Statistic,Value\n";
+    out << "Count," << n << "\n";
+    out << "Minimum," << minimum << "\n";
+    out << "Q1 (25%)," << q1 << "\n";
+    out << "Median (50%)," << median << "\n";
+    out << "Q3 (75%)," << q3 << "\n";
+    out << "Maximum," << maximum << "\n";
+    out << "IQR (Q3-Q1)," << iqr << "\n";
+    out << "Lower Bound," << lowerBound << "\n";
+    out << "Upper Bound," << upperBound << "\n";
+
+    out << "Outliers,";
+    if (outliers.empty())
+        out << "None\n";
+    else {
+        for (size_t i = 0; i < outliers.size(); i++) {
+            out << outliers[i];
+            if (i != outliers.size() - 1) out << " ";
+        }
+        out << "\n";
+    }
+
+    out.close();
+    cout << "\nResults saved to: " << outputFile << endl;
+
+    return 0;
+}
+
+
+input: 12
+15
+18
+21
+22
+25
+28
+30
+45
+60
+
+
+Experiment 6: Frequent Itemset
+
+#include <bits/stdc++.h>
+using namespace std;
+
+// Function to calculate support count
+int getSupport(const set<string>& itemset, const vector<set<string>>& transactions) {
+    int count = 0;
+    for (auto& t : transactions)
+        if (includes(t.begin(), t.end(), itemset.begin(), itemset.end()))
+            count++;
+    return count;
+}
+
+// Apriori algorithm implementation
+void apriori(vector<set<string>>& transactions, double minSup) {
+    int minCount = ceil(minSup * transactions.size());
+    map<int, map<set<string>, int>> allL;
+
+    // L1: Generate 1-itemsets
+    for (auto& t : transactions)
+        for (auto& item : t)
+            allL[1][{item}]++;
+
+    // Remove infrequent 1-itemsets
+    for (auto it = allL[1].begin(); it != allL[1].end();)
+        (it->second < minCount) ? it = allL[1].erase(it) : ++it;
+
+    // Generate L2, L3, ...
+    int k = 2;
+    while (!allL[k - 1].empty()) {
+        vector<set<string>> prevItems;
+        for (auto& p : allL[k - 1])
+            prevItems.push_back(p.first);
+
+        for (int i = 0; i < prevItems.size(); i++) {
+            for (int j = i + 1; j < prevItems.size(); j++) {
+                set<string> candidate = prevItems[i];
+                candidate.insert(prevItems[j].begin(), prevItems[j].end());
+
+                if (candidate.size() == k) {
+                    int sup = getSupport(candidate, transactions);
+                    if (sup >= minCount)
+                        allL[k][candidate] = sup;
+                }
+            }
+        }
+        k++;
+    }
+
+    // Output results to terminal and CSV file
+    ofstream fout("frequent_itemsets.csv");
+    fout << "Level,Itemset,Count,Support\n";
+    cout << "\n=== Frequent Itemsets (minSup = " << minSup << ") ===\n";
+
+    for (auto& level : allL) {
+        if (level.second.empty()) continue;
+        cout << "\nL" << level.first << ":\n";
+        for (auto& p : level.second) {
+            stringstream ss;
+            ss << "{";
+            for (auto it = p.first.begin(); it != p.first.end(); ++it)
+                ss << (it != p.first.begin() ? "," : "") << *it;
+            ss << "}";
+
+            double support = p.second / (double)transactions.size();
+            cout << "  " << ss.str() << " -> count=" << p.second
+                 << ", support=" << fixed << setprecision(2) << support << "\n";
+
+            fout << "L" << level.first << ",\"" << ss.str() << "\"," 
+                 << p.second << "," << support << "\n";
+        }
+    }
+
+    fout.close();
+    cout << "\n✅ Results saved to 'frequent_itemsets.csv'\n";
+}
+
+int main() {
+    string filename;
+    cout << "Enter CSV filename: ";
+    cin >> filename;
+
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "Error: Could not open file.\n";
+        return 1;
+    }
+
+    vector<set<string>> transactions;
+    string line;
+
+    getline(file, line); // Skip header
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string tid, item;
+        getline(ss, tid, ','); // skip TID
+
+        set<string> items;
+        while (getline(ss, item, ',')) {
+            // Trim spaces
+            item.erase(remove_if(item.begin(), item.end(), ::isspace), item.end());
+            if (!item.empty()) items.insert(item);
+        }
+        transactions.push_back(items);
+    }
+
+    file.close();
+
+    double minSup;
+    cout << "Enter minimum support (in range [0,1]): ";
+    cin >> minSup;
+
+    if (minSup <= 0 || minSup > 1) {
+        cerr << "Error: Minimum support must be in range (0,1].\n";
+        return 1;
+    }
+
+    apriori(transactions, minSup);
+    return 0;
+}
+
+
+Input: 
+
+TID,Items
+1,Bread, Milk
+2,Bread, Diapers, Beer, Eggs
+3,Milk, Diapers, Beer
+4,Bread, Milk, Diapers, Beer, Cola
+5,Bread, Milk, Diapers, Cola
+
+
+Experiment 7: Association Rules
+
+#include <bits/stdc++.h>
+using namespace std;
+
+// Function to calculate support count of a given itemset
+int getSupport(const set<string>& itemset, const vector<set<string>>& trans) {
+    int count = 0;
+    for (auto& t : trans)
+        if (includes(t.begin(), t.end(), itemset.begin(), itemset.end()))
+            count++;
+    return count;
+}
+
+int main() {
+    string filename;
+    cout << "Enter CSV filename (e.g., transactions.csv): ";
+    cin >> filename;
+
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "❌ Error: Could not open file.\n";
+        return 1;
+    }
+
+    vector<set<string>> trans;
+    string line;
+    getline(file, line); // Skip header line (TID,Items)
+
+    // Read transactions
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string tid, item;
+        getline(ss, tid, ','); // skip TID
+
+        set<string> items;
+        while (getline(ss, item, ',')) {
+            // Trim spaces
+            item.erase(remove_if(item.begin(), item.end(), ::isspace), item.end());
+            if (!item.empty()) items.insert(item);
+        }
+        trans.push_back(items);
+    }
+    file.close();
+
+    int n = trans.size();
+    double minSup, minConf;
+
+    cout << "Enter minimum support (in range [0,1]): ";
+    cin >> minSup;
+    if (minSup <= 0 || minSup > 1) {
+        cerr << "❌ Error: Minimum support must be in range (0,1].\n";
+        return 1;
+    }
+
+    cout << "Enter minimum confidence (in range [0,1]): ";
+    cin >> minConf;
+    if (minConf <= 0 || minConf > 1) {
+        cerr << "❌ Error: Minimum confidence must be in range (0,1].\n";
+        return 1;
+    }
+
+    int minCount = ceil(minSup * n);
+    map<int, map<set<string>, int>> L; // L[k] = frequent k-itemsets
+
+    // Generate L1
+    for (auto& t : trans)
+        for (auto& i : t)
+            L[1][{i}]++;
+
+    // Remove infrequent 1-itemsets
+    for (auto it = L[1].begin(); it != L[1].end(); )
+        (it->second < minCount) ? it = L[1].erase(it) : ++it;
+
+    // Generate L2, L3, ...
+    int k = 2;
+    while (!L[k - 1].empty()) {
+        vector<set<string>> prev;
+        for (auto& p : L[k - 1]) prev.push_back(p.first);
+
+        // Join step
+        for (int i = 0; i < prev.size(); i++) {
+            for (int j = i + 1; j < prev.size(); j++) {
+                set<string> c = prev[i];
+                c.insert(prev[j].begin(), prev[j].end());
+                if (c.size() == k) {
+                    int sup = getSupport(c, trans);
+                    if (sup >= minCount)
+                        L[k][c] = sup;
+                }
+            }
+        }
+        k++;
+    }
+
+    // Output file
+    ofstream fout("association_rules_output.csv");
+    fout << "Type,Itemset/Rule,Support,Confidence\n";
+
+    // Print all frequent itemsets
+    cout << "\n=== Frequent Itemsets (minSup = " << minSup << ") ===\n";
+    for (auto& level : L) {
+        if (level.second.empty()) continue;
+        cout << "\nL" << level.first << ":\n";
+        for (auto& p : level.second) {
+            stringstream ss;
+            ss << "{";
+            for (auto it = p.first.begin(); it != p.first.end(); ++it)
+                ss << (it != p.first.begin() ? "," : "") << *it;
+            ss << "}";
+
+            double support = (double)p.second / n;
+            cout << "  " << ss.str() << " -> support = " 
+                 << fixed << setprecision(2) << support << endl;
+
+            fout << "Frequent Itemset,\"" << ss.str() << "\"," 
+                 << support << "," << "-" << "\n";
+        }
+    }
+
+    // Generate Association Rules
+    cout << "\n=== Association Rules (minConf = " << minConf << ") ===\n";
+    for (auto& level : L) {
+        if (level.first < 2) continue;
+        for (auto& p : level.second) {
+            const set<string>& itemset = p.first;
+            int itemsetSup = p.second;
+
+            vector<string> items(itemset.begin(), itemset.end());
+            int sz = items.size();
+
+            // Generate all non-empty proper subsets
+            for (int mask = 1; mask < (1 << sz) - 1; mask++) {
+                set<string> A, B;
+                for (int i = 0; i < sz; i++) {
+                    if (mask & (1 << i)) A.insert(items[i]);
+                    else B.insert(items[i]);
+                }
+
+                int supA = getSupport(A, trans);
+                double conf = (double)itemsetSup / supA;
+                double supp = (double)itemsetSup / n;
+
+                if (conf >= minConf) {
+                    stringstream lhs, rhs;
+                    lhs << "{";
+                    for (auto it = A.begin(); it != A.end(); ++it)
+                        lhs << (it != A.begin() ? "," : "") << *it;
+                    lhs << "}";
+
+                    rhs << "{";
+                    for (auto it = B.begin(); it != B.end(); ++it)
+                        rhs << (it != B.begin() ? "," : "") << *it;
+                    rhs << "}";
+
+                    cout << "  " << lhs.str() << " => " << rhs.str()
+                         << "  (conf=" << fixed << setprecision(2) << conf
+                         << ", supp=" << supp << ")\n";
+
+                    fout << "Association Rule,\"" << lhs.str() << " => " << rhs.str()
+                         << "\"," << supp << "," << conf << "\n";
+                }
+            }
+        }
+    }
+
+    fout.close();
+    cout << "\nResults saved to 'association_rules_output.csv'\n";
+    return 0;
+}
+
+
+Input: 
+TID,Items
+1,Bread, Milk
+2,Bread, Diapers, Beer, Eggs
+3,Milk, Diapers, Beer
+4,Bread, Milk, Diapers, Beer, Cola
+5,Bread, Milk, Diapers, Cola
+
+
+Experiment 8: Coorelation
+
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <vector>
+#include <string>
+#include <cmath>
+#include <iomanip>
+using namespace std;
+
+// ---------- Function to Read Two Columns from CSV ----------
+bool readCSV(const string& filename, vector<double>& x, vector<double>& y) {
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "Error: Unable to open file " << filename << endl;
+        return false;
+    }
+
+    string line;
+    getline(file, line); // skip header (X,Y)
+    
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string sx, sy;
+        getline(ss, sx, ',');
+        getline(ss, sy, ',');
+        if (!sx.empty() && !sy.empty()) {
+            try {
+                x.push_back(stod(sx));
+                y.push_back(stod(sy));
+            } catch (...) {
+                cerr << "Warning: Skipping invalid data -> " << line << endl;
+            }
+        }
+    }
+
+    file.close();
+    return !x.empty() && !y.empty();
+}
+
+// ---------- Mean Function ----------
+double mean(const vector<double>& v) {
+    double s = 0;
+    for (double val : v) s += val;
+    return s / v.size();
+}
+
+// ---------- Pearson Correlation Function ----------
+double pearson(const vector<double>& x, const vector<double>& y) {
+    if (x.size() != y.size() || x.empty()) {
+        cerr << "Error: Vectors must be of equal non-zero size." << endl;
+        return 0;
+    }
+
+    double mean_x = mean(x);
+    double mean_y = mean(y);
+    double num = 0, den_x = 0, den_y = 0;
+
+    for (size_t i = 0; i < x.size(); ++i) {
+        num += (x[i] - mean_x) * (y[i] - mean_y);
+        den_x += pow(x[i] - mean_x, 2);
+        den_y += pow(y[i] - mean_y, 2);
+    }
+
+    double den = sqrt(den_x * den_y);
+    return (den == 0) ? 0 : (num / den);
+}
+
+// ---------- Main Function ----------
+int main() {
+    string filename;
+    cout << "Enter CSV file name (e.g., data.csv): ";
+    cin >> filename;
+
+    vector<double> x, y;
+    if (!readCSV(filename, x, y)) {
+        return 1;
+    }
+
+    cout << "\nData read from file:\n";
+    cout << left << setw(10) << "X" << setw(10) << "Y" << endl;
+    cout << string(20, '-') << endl;
+
+    for (size_t i = 0; i < x.size(); ++i)
+        cout << left << setw(10) << x[i] << setw(10) << y[i] << endl;
+
+    double r = pearson(x, y);
+
+    cout << fixed << setprecision(4);
+    cout << "\nPearson Correlation Coefficient (r) = " << r << endl;
+
+    // Optional: interpretation
+    cout << "\nInterpretation: ";
+    if (fabs(r) > 0.8)
+        cout << "Strong correlation";
+    else if (fabs(r) > 0.5)
+        cout << "Moderate correlation";
+    else if (fabs(r) > 0.3)
+        cout << "Weak correlation";
+    else
+        cout << "Very weak or no correlation";
+    cout << endl;
+
+    return 0;
+}
+
+
+Input: 
+X(Hours Studied), Y(Test Score)
+1,50
+2,55
+3,60
+4,66
+5,60
+
+
+Experiment 9: K-means
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Point {
+    double x, y;
+    int cluster;
+};
+
+// Function to calculate Euclidean distance
+double euclideanDistance(Point a, Point b) {
+    return sqrt(pow(a.x - b.x, 2) + pow(a.y - b.y, 2));
+}
+
+// Function to read (x, y) points from CSV file
+vector<Point> readCSV(const string& filename) {
+    vector<Point> points;
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "Error: Could not open file " << filename << endl;
+        exit(1);
+    }
+
+    string line;
+    bool headerSkipped = false;
+    while (getline(file, line)) {
+        if (!headerSkipped) {  // Skip header if exists
+            if (line.find("x") != string::npos || line.find("y") != string::npos) {
+                headerSkipped = true;
+                continue;
+            }
+        }
+        stringstream ss(line);
+        string val;
+        Point p;
+        getline(ss, val, ',');
+        p.x = stod(val);
+        getline(ss, val, ',');
+        p.y = stod(val);
+        p.cluster = -1;
+        points.push_back(p);
+    }
+    file.close();
+    return points;
+}
+
+int main() {
+    string filename;
+    cout << "Enter CSV filename (with extension): ";
+    cin >> filename;
+
+    vector<Point> points = readCSV(filename);
+    int n = points.size();
+
+    if (n == 0) {
+        cerr << "No data points found in file.\n";
+        return 1;
+    }
+
+    cout << "Enter number of clusters (k): ";
+    int k;
+    cin >> k;
+
+    srand(time(0));
+    vector<Point> centers(k);
+
+    // Initialize random cluster centers
+    for (int i = 0; i < k; i++) {
+        int idx = rand() % n;
+        centers[i] = points[idx];
+    }
+
+    bool changed;
+    int iteration = 0;
+
+    do {
+        changed = false;
+
+        // Assign each point to the nearest cluster
+        for (int i = 0; i < n; i++) {
+            double minDist = DBL_MAX;
+            int bestCluster = -1;
+            for (int j = 0; j < k; j++) {
+                double dist = euclideanDistance(points[i], centers[j]);
+                if (dist < minDist) {
+                    minDist = dist;
+                    bestCluster = j;
+                }
+            }
+            if (points[i].cluster != bestCluster) {
+                points[i].cluster = bestCluster;
+                changed = true;
+            }
+        }
+
+        // Show cluster assignment after each iteration
+        cout << "\nIteration " << ++iteration << ":\n";
+        for (int i = 0; i < n; i++) {
+            cout << "Point (" << points[i].x << ", " << points[i].y 
+                 << ") -> Cluster " << points[i].cluster + 1 << "\n";
+        }
+
+        // Recalculate centers
+        vector<double> sumX(k, 0), sumY(k, 0);
+        vector<int> count(k, 0);
+        for (int i = 0; i < n; i++) {
+            int c = points[i].cluster;
+            sumX[c] += points[i].x;
+            sumY[c] += points[i].y;
+            count[c]++;
+        }
+
+        for (int j = 0; j < k; j++) {
+            if (count[j] > 0) {
+                centers[j].x = sumX[j] / count[j];
+                centers[j].y = sumY[j] / count[j];
+            }
+        }
+
+        // Show updated cluster centers
+        cout << "Updated cluster centers:\n";
+        for (int j = 0; j < k; j++) {
+            cout << "Cluster " << j + 1 << " center: (" 
+                 << centers[j].x << ", " << centers[j].y << ")\n";
+        }
+
+    } while (changed && iteration < 100);
+
+    // Final results
+    cout << "\n=== Final Clustering Result ===\n";
+    for (int i = 0; i < n; i++) {
+        cout << "Point (" << points[i].x << ", " << points[i].y 
+             << ") -> Cluster " << points[i].cluster + 1 << "\n";
+    }
+
+    cout << "\nFinal Cluster Centers:\n";
+    for (int j = 0; j < k; j++) {
+        cout << "Cluster " << j + 1 << ": (" 
+             << centers[j].x << ", " << centers[j].y << ")\n";
+    }
+
+    return 0;
+}
+
+
+Input: 
+x,y
+1,3
+2,2
+5,3
+4,4
+
+
+Experiment 10: Hierarchical clustering
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Point {
+    double x, y;
+    string label;
+};
+
+map<string, int> clusterSize;
+int stepCounter = 1;
+
+// ========================= Utility Functions =========================
+double euclideanDistance(Point a, Point b) {
+    return sqrt(pow(a.x - b.x, 2) + pow(a.y - b.y, 2));
+}
+
+void printMatrix(map<string, map<string, double>> &dm) {
+    cout << setw(10) << " ";
+    for (auto &p : dm) cout << setw(10) << p.first;
+    cout << endl;
+
+    for (auto &row : dm) {
+        cout << setw(10) << row.first;
+        for (auto &col : dm) {
+            double val;
+            if (row.first == col.first) val = 0;
+            else if (row.second.count(col.first)) val = row.second[col.first];
+            else val = col.second[row.first];
+            cout << setw(10) << fixed << setprecision(2) << val;
+        }
+        cout << endl;
+    }
+}
+
+// ========================= Distance Matrix Builders =========================
+map<string, map<string, double>> buildFromPoints(vector<Point> &points) {
+    map<string, map<string, double>> dm;
+    for (int i = 0; i < points.size(); i++) {
+        for (int j = i + 1; j < points.size(); j++) {
+            double d = euclideanDistance(points[i], points[j]);
+            dm[points[i].label][points[j].label] = d;
+        }
+        clusterSize[points[i].label] = 1;
+    }
+    return dm;
+}
+
+map<string, map<string, double>> buildFromLowerTriangular(const string &filename) {
+    map<string, map<string, double>> dm;
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "Error: Cannot open " << filename << endl;
+        exit(1);
+    }
+
+    string line;
+    vector<string> labels;
+    getline(file, line);
+    stringstream header(line);
+    string label;
+    while (getline(header, label, ',')) {
+        if (!label.empty()) labels.push_back(label);
+    }
+
+    int rowIndex = 0;
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string rowLabel, val;
+        getline(ss, rowLabel, ',');
+        clusterSize[rowLabel] = 1;
+
+        for (int col = 0; col < rowIndex; col++) {
+            getline(ss, val, ',');
+            if (!val.empty()) {
+                double d = stod(val);
+                dm[rowLabel][labels[col]] = d;
+            }
+        }
+        rowIndex++;
+    }
+    file.close();
+    return dm;
+}
+
+// ========================= Linkage Distance =========================
+double linkageCalc(const vector<double> &distances, const string &method) {
+    if (method == "single") return *min_element(distances.begin(), distances.end());
+    if (method == "complete") return *max_element(distances.begin(), distances.end());
+    if (method == "average") return accumulate(distances.begin(), distances.end(), 0.0) / distances.size();
+    return *min_element(distances.begin(), distances.end()); // default single
+}
+
+// ========================= Agglomerative Step =========================
+void agglomerative(map<string, map<string, double>> dm, const string &method) {
+    stepCounter = 1;
+    map<string, int> localClusterSize = clusterSize;
+
+    cout << "\n=== " << method << " Linkage Clustering ===\n";
+    printMatrix(dm);
+
+    while (dm.size() > 1) {
+        // Find minimum distance pair
+        string p1, p2;
+        double minDist = DBL_MAX;
+        for (auto &r : dm) {
+            for (auto &c : r.second) {
+                if (r.first != c.first && c.second < minDist) {
+                    minDist = c.second;
+                    p1 = r.first;
+                    p2 = c.first;
+                }
+            }
+        }
+
+        cout << "\nStep " << stepCounter++ << ": Merge " << p1 << " & " << p2
+             << " (Dist = " << minDist << ")\n";
+
+        string newCluster = "(" + p1 + "+" + p2 + ")";
+        localClusterSize[newCluster] = localClusterSize[p1] + localClusterSize[p2];
+
+        // Compute new distances
+        map<string, double> newRow;
+        for (auto &r : dm) {
+            string other = r.first;
+            if (other == p1 || other == p2) continue;
+
+            vector<double> distances;
+            if (dm[other].count(p1)) distances.push_back(dm[other][p1]);
+            if (dm[other].count(p2)) distances.push_back(dm[other][p2]);
+            if (!distances.empty()) {
+                double newDist = linkageCalc(distances, method);
+                newRow[other] = newDist;
+                dm[other][newCluster] = newDist;
+            }
+        }
+
+        // Remove merged clusters
+        dm.erase(p1);
+        dm.erase(p2);
+        for (auto &r : dm) {
+            r.second.erase(p1);
+            r.second.erase(p2);
+        }
+
+        dm[newCluster] = newRow;
+
+        cout << "Updated Distance Matrix:\n";
+        printMatrix(dm);
+    }
+
+    cout << "\n✅ " << method << " linkage clustering complete.\n";
+}
+
+// ========================= Main =========================
+int main() {
+    cout << "Choose Input Type:\n";
+    cout << "1. Lower Triangular Distance Matrix (CSV)\n";
+    cout << "2. 2D Points (CSV with x,y)\n";
+    int choice;
+    cin >> choice;
+
+    cout << "\nChoose Linkage Method:\n";
+    cout << "1. Single\n2. Complete\n3. Average\n4. All\n";
+    int linkChoice;
+    cin >> linkChoice;
+
+    map<string, map<string, double>> distanceMatrix;
+
+    if (choice == 1) {
+        string filename;
+        cout << "Enter distance matrix CSV filename: ";
+        cin >> filename;
+        distanceMatrix = buildFromLowerTriangular(filename);
+    } else if (choice == 2) {
+        string filename;
+        cout << "Enter points CSV filename: ";
+        cin >> filename;
+
+        ifstream file(filename);
+        if (!file.is_open()) {
+            cerr << "Error: Cannot open " << filename << endl;
+            return 1;
+        }
+
+        string line;
+        getline(file, line); // skip header
+        vector<Point> points;
+        int idx = 1;
+        while (getline(file, line)) {
+            stringstream ss(line);
+            string xStr, yStr;
+            getline(ss, xStr, ',');
+            getline(ss, yStr, ',');
+            if (xStr.empty() || yStr.empty()) continue;
+            points.push_back({stod(xStr), stod(yStr), "P" + to_string(idx++)});
+        }
+        file.close();
+
+        distanceMatrix = buildFromPoints(points);
+    } else {
+        cerr << "Invalid input type!\n";
+        return 1;
+    }
+
+    if (linkChoice == 1)
+        agglomerative(distanceMatrix, "single");
+    else if (linkChoice == 2)
+        agglomerative(distanceMatrix, "complete");
+    else if (linkChoice == 3)
+        agglomerative(distanceMatrix, "average");
+    else if (linkChoice == 4) {
+        agglomerative(distanceMatrix, "single");
+        agglomerative(distanceMatrix, "complete");
+        agglomerative(distanceMatrix, "average");
+    } else {
+        cerr << "Invalid linkage option!\n";
+        return 1;
+    }
+
+    cout << "\nAll requested clustering(s) completed successfully.\n";
+    return 0;
+}
+
+Input: 
+,A,B,C,D
+A,
+B,2,
+C,6,5,
+D,10,9,4,
+
+
+x,y
+1,2
+2,3
+8,8
+9,10
+
+
+Experiment 11: DBScan
+
+#include <bits/stdc++.h>
+using namespace std;
+
+// ---------- Structure for a point ----------
+struct Point {
+    double x, y;
+    int cluster = -2;   // -2 = unvisited, -1 = noise, >=0 = cluster ID
+    bool visited = false;
+};
+
+// ---------- Euclidean Distance ----------
+double dist(const Point& a, const Point& b) {
+    return hypot(a.x - b.x, a.y - b.y);
+}
+
+// ---------- Find neighbors ----------
+vector<int> regionQuery(const vector<Point>& pts, int idx, double eps) {
+    vector<int> nbrs;
+    for (int i = 0; i < (int)pts.size(); ++i)
+        if (dist(pts[idx], pts[i]) <= eps)
+            nbrs.push_back(i);
+    return nbrs;
+}
+
+// ---------- Expand Cluster ----------
+void expandCluster(vector<Point>& pts, int idx, vector<int>& nbrs, int clusterID, double eps, int minPts) {
+    pts[idx].cluster = clusterID;
+    queue<int> q;
+    for (int n : nbrs) q.push(n);
+
+    while (!q.empty()) {
+        int current = q.front();
+        q.pop();
+
+        if (!pts[current].visited) {
+            pts[current].visited = true;
+            vector<int> nbrs2 = regionQuery(pts, current, eps);
+            if ((int)nbrs2.size() >= minPts) {
+                for (int n : nbrs2)
+                    if (find(nbrs.begin(), nbrs.end(), n) == nbrs.end())
+                        nbrs.push_back(n);
+                for (int n : nbrs2) q.push(n);
+            }
+        }
+
+        if (pts[current].cluster == -2 || pts[current].cluster == -1)
+            pts[current].cluster = clusterID;
+    }
+}
+
+// ---------- DBSCAN Algorithm ----------
+void dbscan(vector<Point>& pts, double eps, int minPts) {
+    int clusterID = 0;
+
+    for (int i = 0; i < (int)pts.size(); ++i) {
+        if (pts[i].visited) continue;
+        pts[i].visited = true;
+
+        vector<int> nbrs = regionQuery(pts, i, eps);
+
+        if ((int)nbrs.size() < minPts)
+            pts[i].cluster = -1; // mark as noise
+        else
+            expandCluster(pts, i, nbrs, clusterID++, eps, minPts);
+    }
+}
+
+// ---------- Read CSV (x,y) ----------
+vector<Point> readCSV(const string& filename) {
+    vector<Point> pts;
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "Error: Could not open file " << filename << endl;
+        exit(1);
+    }
+
+    string line;
+    getline(file, line); // skip header
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string sx, sy;
+        getline(ss, sx, ',');
+        getline(ss, sy, ',');
+        if (!sx.empty() && !sy.empty())
+            pts.push_back({stod(sx), stod(sy)});
+    }
+    file.close();
+    return pts;
+}
+
+// ---------- Save Output ----------
+void saveOutput(const vector<Point>& pts) {
+    ofstream out("dbscan_output.csv");
+    out << "x,y,cluster\n";
+    for (const auto& p : pts) {
+        if (p.cluster == -1)
+            out << p.x << "," << p.y << ",0\n"; // 0 for noise
+        else
+            out << p.x << "," << p.y << "," << p.cluster + 1 << "\n"; // 1-based cluster ID
+    }
+    out.close();
+}
+
+// ---------- Main ----------
+int main() {
+    string filename;
+    double eps;
+    int minPts;
+
+    cout << "Enter CSV filename (with extension): ";
+    cin >> filename;
+    cout << "Enter eps: ";
+    cin >> eps;
+    cout << "Enter minPts: ";
+    cin >> minPts;
+
+    vector<Point> pts = readCSV(filename);
+    if (pts.empty()) {
+        cerr << "Error: No data points found in CSV.\n";
+        return 1;
+    }
+
+    dbscan(pts, eps, minPts);
+
+    cout << "\n=== DBSCAN Clustering Results ===\n";
+    for (auto &p : pts) {
+        if (p.cluster == -1)
+            cout << "(" << p.x << ", " << p.y << ") -> Noise\n";
+        else
+            cout << "(" << p.x << ", " << p.y << ") -> Cluster " << p.cluster + 1 << "\n";
+    }
+
+    saveOutput(pts);
+    cout << "\nResults saved to dbscan_output.csv\n";
+    return 0;
+}
+
+Input: 
+
+x,y
+1,1
+2,2
+2,3
+8,8
+8,9
+25,80
+
+
+Experiment 12: Gini/info gain
+
+#include <bits/stdc++.h>
+using namespace std;
+
+// ---------- Helper Functions ----------
+double entropy(const vector<string>& y) {
+    map<string,int> freq;
+    for (auto &v : y) freq[v]++;
+    double e = 0, n = y.size();
+    for (auto &p : freq) {
+        double prob = (double)p.second / n;
+        e -= prob * log2(prob);
+    }
+    return e;
+}
+
+double gini(const vector<string>& y) {
+    map<string,int> freq;
+    for (auto &v : y) freq[v]++;
+    double g = 1, n = y.size();
+    for (auto &p : freq) {
+        double prob = (double)p.second / n;
+        g -= prob * prob;
+    }
+    return g;
+}
+
+// ---------- Main ----------
+int main() {
+    string fname;
+    cout << "Enter CSV filename (with extension): ";
+    cin >> fname;
+
+    ifstream f(fname);
+    if (!f.is_open()) {
+        cerr << "Error: File not found!\n";
+        return 1;
+    }
+
+    string line, cell;
+    vector<string> headers;
+    vector<vector<string>> data;
+
+    // Read header row
+    if (getline(f, line)) {
+        stringstream ss(line);
+        while (getline(ss, cell, ',')) headers.push_back(cell);
+    }
+
+    // Read data rows
+    while (getline(f, line)) {
+        stringstream ss(line);
+        vector<string> row;
+        while (getline(ss, cell, ',')) row.push_back(cell);
+        if (row.size() == headers.size()) data.push_back(row);
+    }
+    f.close();
+
+    if (data.empty()) {
+        cerr << "Error: No valid data found in file.\n";
+        return 1;
+    }
+
+    int targetIdx = headers.size() - 1;
+    cout << "\nTarget column: " << headers[targetIdx] << "\n";
+
+    // Collect target values
+    vector<string> targetVals;
+    for (auto &r : data) targetVals.push_back(r[targetIdx]);
+
+    double totalEntropy = entropy(targetVals);
+
+    cout << fixed << setprecision(4);
+    cout << "\n=== Attribute Evaluation ===\n";
+
+    double bestGain = -1;
+    string bestAttr;
+
+    // Evaluate each attribute (except target)
+    for (int a = 0; a < targetIdx; a++) {
+        map<string, vector<string>> groups;
+        for (auto &r : data)
+            groups[r[a]].push_back(r[targetIdx]);
+
+        double weightedEntropy = 0.0;
+        double weightedGini = 0.0;
+
+        for (auto &grp : groups) {
+            double w = (double)grp.second.size() / data.size();
+            weightedEntropy += w * entropy(grp.second);
+            weightedGini += w * gini(grp.second);
+        }
+
+        double infoGain = totalEntropy - weightedEntropy;
+
+        cout << "\nAttribute: " << headers[a]
+             << "\n  Info Gain = " << infoGain
+             << "\n  Gini Index = " << weightedGini << "\n";
+
+        if (infoGain > bestGain) {
+            bestGain = infoGain;
+            bestAttr = headers[a];
+        }
+    }
+
+    cout << "\n=== Best Attribute for Split ===\n";
+    cout << "Based on Information Gain -> " << bestAttr
+         << " (Gain = " << bestGain << ")\n";
+
+    cout << "\nEvaluation Complete.\n";
+    return 0;
+}
+
+Input: 
+Income,CreditScore,Student,LoanApproved
+High,Good,No,Yes
+High,Good,Yes,Yes
+Medium,Good,No,Yes
+Low,Good,Yes,Yes
+Low,Poor,Yes,No
+Low,Poor,No,No
+Medium,Poor,No,No
+High,Poor,Yes,Yes
+Medium,Good,Yes,Yes
+Low,Good,No,No
+
+
+
+Experiment 13: Bayes classification
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Record { 
+    map<string, string> features; 
+    string cls; 
+};
+
+vector<Record> data;
+vector<string> attrs, classes;
+map<string, double> prior;
+int targetIndex = -1;
+
+// ---------- Load CSV ----------
+void loadCSV(string file) {
+    ifstream f(file);
+    string line; 
+    bool isHeader = true; // ✅ renamed from 'header' to avoid conflict
+
+    vector<vector<string>> raw;
+
+    // Read all rows
+    while (getline(f, line)) {
+        stringstream ss(line);
+        string cell; 
+        vector<string> row;
+        while (getline(ss, cell, ',')) { 
+            cell.erase(remove_if(cell.begin(), cell.end(), ::isspace), cell.end());
+            transform(cell.begin(), cell.end(), cell.begin(), ::tolower);
+            row.push_back(cell);
+        }
+        raw.push_back(row);
+    }
+
+    if (raw.empty()) {
+        cerr << "Error: Empty file!\n";
+        exit(1);
+    }
+
+    // Ask user to choose target column
+    cout << "\nAvailable columns:\n";
+    for (int i = 0; i < (int)raw[0].size(); i++)
+        cout << i + 1 << ". " << raw[0][i] << "\n";
+
+    cout << "\nEnter the number of the target (class) column: ";
+    cin >> targetIndex;
+    targetIndex--; // to make it 0-based
+
+    // Prepare header & data
+    vector<string> headerNames = raw[0]; // ✅ renamed from 'header' to 'headerNames'
+    for (int i = 0; i < (int)headerNames.size(); i++)
+        if (i != targetIndex) attrs.push_back(headerNames[i]);
+
+    for (int i = 1; i < (int)raw.size(); i++) {
+        Record r;
+        for (int j = 0; j < (int)raw[i].size(); j++) {
+            if (j != targetIndex)
+                r.features[headerNames[j]] = raw[i][j];
+        }
+        r.cls = raw[i][targetIndex];
+        data.push_back(r);
+
+        if (find(classes.begin(), classes.end(), r.cls) == classes.end()) 
+            classes.push_back(r.cls);
+    }
+
+    cout << "Dataset loaded successfully!\n";
+}
+
+// ---------- Calculate Priors ----------
+void calcPriors() {
+    for (auto &c : classes) {
+        int cnt = 0;
+        for (auto &r : data)
+            if (r.cls == c) cnt++;
+        prior[c] = (double)cnt / data.size();
+    }
+}
+
+// ---------- Likelihood ----------
+double likelihood(string attr, string val, string cls) {
+    int tot = 0, match = 0;
+    for (auto &r : data)
+        if (r.cls == cls) {
+            tot++;
+            if (r.features[attr] == val) match++;
+        }
+    return tot ? (double)match / tot : 0;
+}
+
+// ---------- Classify ----------
+string classify(map<string, string> test) {
+    map<string, double> post;
+    for (auto &c : classes) {
+        double prob = prior[c];
+        for (auto &a : test)
+            prob *= likelihood(a.first, a.second, c);
+        post[c] = prob;
+    }
+
+    cout << "\n=== Posterior Probabilities ===\n";
+    string best;
+    double maxP = -1;
+
+    for (auto &p : post) {
+        cout << "P(" << p.first << "|X) = " 
+             << fixed << setprecision(6) << p.second << "\n";
+        if (p.second > maxP) {
+            maxP = p.second;
+            best = p.first;
+        }
+    }
+    return best;
+}
+
+// ---------- Main ----------
+int main() {
+    string file; 
+    cout << "Enter CSV file: "; 
+    cin >> file;
+
+    loadCSV(file);
+    calcPriors();
+
+    map<string, string> test;
+    cout << "\nEnter values:\n";
+    for (auto &a : attrs) {
+        cout << a << ": ";
+        cin >> test[a];
+        transform(test[a].begin(), test[a].end(), test[a].begin(), ::tolower);
+    }
+
+    string pred = classify(test);
+    cout << "\nPredicted Class: " << pred << "\n";
+}
+
+
+Input: 
+
+Outlook,Temperature,Humidity,Wind,Play
+Sunny,Hot,High,Weak,No
+Sunny,Hot,High,Strong,No
+Overcast,Hot,High,Weak,Yes
+Rain,Mild,High,Weak,Yes
+Rain,Cool,Normal,Weak,Yes
+Rain,Cool,Normal,Strong,No
+Overcast,Cool,Normal,Strong,Yes
+Sunny,Mild,High,Weak,No
+Sunny,Cool,Normal,Weak,Yes
+Rain,Mild,Normal,Weak,Yes
+Sunny,Mild,Normal,Strong,Yes
+Overcast,Mild,High,Strong,Yes
+Overcast,Hot,Normal,Weak,Yes
+Rain,Mild,High,Strong,No
+
+
+Experiment 14: Linear Regression
+
+#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    string filename;
+    cout << "Enter CSV filename: ";
+    cin >> filename;
+
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cerr << "Error: Could not open file " << filename << endl;
+        return 1;
+    }
+
+    vector<double> x, y;
+    string line;
+    bool headerSkipped = false;
+
+    // Read CSV (skip header if present)
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string sx, sy;
+        getline(ss, sx, ',');
+        getline(ss, sy, ',');
+
+        // Skip header line if it contains non-numeric data
+        if (!headerSkipped && (sx.find_first_not_of("0123456789.-") != string::npos ||
+                               sy.find_first_not_of("0123456789.-") != string::npos)) {
+            headerSkipped = true;
+            continue;
+        }
+
+        if (!sx.empty() && !sy.empty()) {
+            x.push_back(stod(sx));
+            y.push_back(stod(sy));
+        }
+    }
+    file.close();
+
+    int n = x.size();
+    if (n == 0) {
+        cerr << "Error: No valid data points found in file.\n";
+        return 1;
+    }
+
+    // Calculate required sums
+    double sum_x = 0, sum_y = 0, sum_xy = 0, sum_x2 = 0;
+    for (int i = 0; i < n; i++) {
+        sum_x += x[i];
+        sum_y += y[i];
+        sum_xy += x[i] * y[i];
+        sum_x2 += x[i] * x[i];
+    }
+
+    // Apply formulas for slope (m) and intercept (c)
+    double m = (n * sum_xy - sum_x * sum_y) / (n * sum_x2 - sum_x * sum_x);
+    double c = (sum_y * sum_x2 - sum_x * sum_xy) / (n * sum_x2 - sum_x * sum_x);
+
+    cout << fixed << setprecision(3);
+    cout << "\n--- Linear Regression Result ---\n";
+    cout << "Slope (m): " << m << endl;
+    cout << "Intercept (c): " << c << endl;
+
+    cout << "Equation of line: Y = " << m << "X ";
+    if (c >= 0)
+        cout << "+ " << c << endl;
+    else
+        cout << "- " << -c << endl;
+
+    // Predict Y for a given X
+    double x_val;
+    cout << "\nEnter value of X to predict Y: ";
+    cin >> x_val;
+
+    double y_pred = m * x_val + c;
+    cout << "Predicted value of Y: " << y_pred << endl;
+
+    return 0;
+}
+
+
+Input: 
+X,Y
+1,2
+2,4
+3,5
+4,4
+5,5
+
+
